@@ -4,15 +4,21 @@ import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.webkit.*
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
@@ -34,6 +40,7 @@ fun NormalPreviewView(
     onAddLog: (LogLevel, String) -> Unit,
     onClearLogs: () -> Unit,
     onOpenTunnelModal: () -> Unit,
+    onOpenExternalBrowser: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var viewportMode by remember { mutableStateOf(ViewportMode.FULLSCREEN) }
@@ -133,11 +140,20 @@ fun NormalPreviewView(
                 ) { viewportMode = ViewportMode.DESKTOP }
             }
 
-            // Actions: Public Tunnel, Reload, Console Toggle
+            // Actions: Browser, Public Tunnel, Reload, Console Toggle
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                // Open in External Browser Button
+                PreviewActionButton(
+                    icon = TZeronIcons.Public,
+                    contentDescription = "Open in External Browser",
+                    label = "BROWSER",
+                    onClick = onOpenExternalBrowser,
+                    testTag = "preview_external_browser_btn"
+                )
+
                 // Tunnel indicator button
                 Surface(
                     modifier = Modifier
@@ -147,7 +163,7 @@ fun NormalPreviewView(
                     shape = RoundedCornerShape(10.dp),
                     border = androidx.compose.foundation.BorderStroke(
                         0.5.dp,
-                        if (isTunnelActive) TZeronTextPrimary else TZeronBorderSubtle
+                        if (isTunnelActive) TZeronAccentBlue else TZeronBorderSubtle
                     )
                 ) {
                     Row(
@@ -157,13 +173,13 @@ fun NormalPreviewView(
                         Icon(
                             imageVector = if (isTunnelActive) TZeronIcons.Public else TZeronIcons.Offline,
                             contentDescription = "Public Tunnel",
-                            tint = if (isTunnelActive) TZeronTextPrimary else TZeronTextMuted,
+                            tint = if (isTunnelActive) TZeronAccentBlue else TZeronTextMuted,
                             modifier = Modifier.size(12.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = if (isTunnelActive) "LIVE" else "LOCAL",
-                            color = if (isTunnelActive) TZeronTextPrimary else TZeronTextMuted,
+                            color = if (isTunnelActive) TZeronAccentBlue else TZeronTextMuted,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Monospace
@@ -329,6 +345,56 @@ fun NormalPreviewView(
                 logs = logs,
                 onClearLogs = onClearLogs,
                 onClose = { isConsoleOpen = false }
+            )
+        }
+    }
+}
+
+@Composable
+private fun PreviewActionButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    label: String,
+    onClick: () -> Unit,
+    testTag: String
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val isPressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.88f else 1.0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "preview_action_btn_scale"
+    )
+
+    Surface(
+        modifier = Modifier
+            .scale(scale)
+            .clickable(interactionSource = interaction, indication = null) { onClick() }
+            .testTag(testTag),
+        color = TZeronSurfaceCard,
+        shape = RoundedCornerShape(10.dp),
+        border = androidx.compose.foundation.BorderStroke(0.5.dp, TZeronBorderSubtle)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = TZeronTextPrimary,
+                modifier = Modifier.size(12.dp)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = label,
+                color = TZeronTextPrimary,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace
             )
         }
     }

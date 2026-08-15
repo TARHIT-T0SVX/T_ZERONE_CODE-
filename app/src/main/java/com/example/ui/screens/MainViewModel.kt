@@ -8,6 +8,8 @@ import com.example.data.local.ProjectRepository
 import com.example.data.model.*
 import com.example.utils.CodeFormatter
 import com.example.utils.ZipUtils
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,7 +22,7 @@ enum class MainNavTab {
 }
 
 data class MainUiState(
-    val projectName: String = "t-zeron-project",
+    val projectName: String = "tzeron-project",
     val files: List<ProjectFile> = emptyList(),
     val openTabs: List<ProjectFile> = emptyList(),
     val activeFileId: String? = null,
@@ -31,6 +33,9 @@ data class MainUiState(
     val consoleLogs: List<ConsoleLogItem> = emptyList(),
     val isTunnelActive: Boolean = false,
     val tunnelUrl: String = "https://t-zeron.live/tunnel/tz-7x92kp",
+    val syntaxTheme: SyntaxTheme = SyntaxTheme.VS_CODE_DARK,
+    val canUndo: Boolean = false,
+    val canRedo: Boolean = false,
     // Interactive Visual IDE Staging
     val visualElements: List<DOMElementNode> = emptyList(),
     val selectedElementId: String? = null,
@@ -41,6 +46,7 @@ data class MainUiState(
     val showFormatModal: Boolean = false,
     val showDownloadModal: Boolean = false,
     val showTunnelModal: Boolean = false,
+    val showSyntaxThemeModal: Boolean = false,
     val statusMessage: String? = null
 )
 
@@ -53,31 +59,150 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow(MainUiState())
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
+    // Undo / Redo history stacks per fileId
+    private val undoStacks = mutableMapOf<String, ArrayDeque<String>>()
+    private val redoStacks = mutableMapOf<String, ArrayDeque<String>>()
+    private var autoSaveJob: Job? = null
+
     init {
-        // Initial setup: clean slate with empty index.html (no boilerplate code on launch)
-        initCleanSlate()
+        // Initial setup: multi-file architecture with index.html, styles.css, and script.js
+        initMultiFileWorkspace()
     }
 
-    fun initCleanSlate(name: String = "untitled-workspace") {
-        val initialFile = ProjectFile(
+    fun initMultiFileWorkspace(name: String = "tzeron-workspace") {
+        val htmlFile = ProjectFile(
             name = "index.html",
             path = "index.html",
-            content = "", // Clean slate empty content with placeholder hints
+            content = """<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>T•ZERON App</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-container">
+    <div class="badge">120 FPS ENGINE</div>
+    <h1>T•ZERON CODE</h1>
+    <p>Mobile-first development environment with zero-latency live preview.</p>
+    <button id="actionBtn" class="primary-btn">Tap to Run</button>
+  </div>
+  <script src="script.js"></script>
+</body>
+</html>""",
             isFolder = false
         )
+
+        val cssFile = ProjectFile(
+            name = "styles.css",
+            path = "styles.css",
+            content = """* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+body {
+  background-color: #0D0D0F;
+  color: #ECECED;
+  font-family: system-ui, -apple-system, sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 20px;
+}
+.app-container {
+  background: #141317;
+  border: 1px solid #26252B;
+  border-radius: 16px;
+  padding: 28px;
+  max-width: 440px;
+  width: 100%;
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+}
+.badge {
+  display: inline-block;
+  background: #1E1D22;
+  color: #007ACC;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 20px;
+  border: 1px solid #007ACC;
+  margin-bottom: 14px;
+}
+h1 {
+  font-size: 24px;
+  font-weight: 800;
+  color: #FFFFFF;
+  margin-bottom: 8px;
+}
+p {
+  font-size: 13px;
+  color: #8E8D99;
+  line-height: 1.5;
+  margin-bottom: 20px;
+}
+.primary-btn {
+  background: #007ACC;
+  color: #FFFFFF;
+  border: none;
+  padding: 12px 24px;
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: 10px;
+  cursor: pointer;
+  width: 100%;
+  transition: transform 0.1s ease;
+}
+.primary-btn:active {
+  transform: scale(0.96);
+}""",
+            isFolder = false
+        )
+
+        val jsFile = ProjectFile(
+            name = "script.js",
+            path = "script.js",
+            content = """console.log("T•ZERON Engine initialized successfully.");
+
+const btn = document.getElementById("actionBtn");
+if (btn) {
+  btn.addEventListener("click", () => {
+    console.log("Primary action triggered at " + new Date().toLocaleTimeString());
+    btn.textContent = "Running 120 FPS";
+  });
+}""",
+            isFolder = false
+        )
+
+        val defaultFiles = listOf(htmlFile, cssFile, jsFile)
+
+        undoStacks.clear()
+        redoStacks.clear()
+        defaultFiles.forEach { file ->
+            undoStacks[file.id] = ArrayDeque(listOf(file.content))
+            redoStacks[file.id] = ArrayDeque()
+        }
+
         _uiState.update {
             it.copy(
                 projectName = name,
-                files = listOf(initialFile),
-                openTabs = listOf(initialFile),
-                activeFileId = initialFile.id,
+                files = defaultFiles,
+                openTabs = defaultFiles,
+                activeFileId = htmlFile.id,
                 isReadOnly = true,
+                canUndo = false,
+                canRedo = false,
                 visualElements = emptyList(),
                 selectedElementId = null,
                 hasUnsavedVisualChanges = false,
-                statusMessage = "Created clean slate workspace"
+                statusMessage = "Initialized multi-file workspace"
             )
         }
+        syncVisualElementsFromActiveFile()
     }
 
     fun selectTab(file: ProjectFile) {
@@ -87,9 +212,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             } else {
                 current.openTabs + file
             }
+            val activeId = file.id
+            val uStack = undoStacks[activeId]
+            val rStack = redoStacks[activeId]
             current.copy(
                 openTabs = updatedTabs,
-                activeFileId = file.id
+                activeFileId = activeId,
+                canUndo = (uStack?.size ?: 0) > 1,
+                canRedo = (rStack?.size ?: 0) > 0
             )
         }
         syncVisualElementsFromActiveFile()
@@ -103,32 +233,94 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             } else {
                 current.activeFileId
             }
+            val uStack = undoStacks[nextActiveId]
+            val rStack = redoStacks[nextActiveId]
             current.copy(
                 openTabs = remainingTabs,
-                activeFileId = nextActiveId
+                activeFileId = nextActiveId,
+                canUndo = (uStack?.size ?: 0) > 1,
+                canRedo = (rStack?.size ?: 0) > 0
             )
         }
     }
 
-    fun updateActiveFileContent(newContent: String) {
-        _uiState.update { current ->
-            val activeId = current.activeFileId ?: return@update current
-            val updatedFiles = current.files.map { file ->
-                if (file.id == activeId) {
-                    file.copy(content = newContent, isModified = true)
-                } else file
+    fun updateActiveFileContent(newContent: String, isUndoRedoAction: Boolean = false) {
+        val current = _uiState.value
+        val activeId = current.activeFileId ?: return
+
+        if (!isUndoRedoAction) {
+            val uStack = undoStacks.getOrPut(activeId) { ArrayDeque() }
+            if (uStack.isEmpty() || uStack.last() != newContent) {
+                uStack.addLast(newContent)
+                if (uStack.size > 50) uStack.removeFirst()
+                redoStacks[activeId]?.clear()
             }
-            val updatedTabs = current.openTabs.map { tab ->
-                if (tab.id == activeId) {
-                    tab.copy(content = newContent, isModified = true)
-                } else tab
-            }
-            current.copy(files = updatedFiles, openTabs = updatedTabs)
+        }
+
+        val updatedFiles = current.files.map { file ->
+            if (file.id == activeId) {
+                file.copy(content = newContent, isModified = true)
+            } else file
+        }
+        val updatedTabs = current.openTabs.map { tab ->
+            if (tab.id == activeId) {
+                tab.copy(content = newContent, isModified = true)
+            } else tab
+        }
+
+        val uStack = undoStacks[activeId]
+        val rStack = redoStacks[activeId]
+
+        _uiState.update {
+            it.copy(
+                files = updatedFiles,
+                openTabs = updatedTabs,
+                canUndo = (uStack?.size ?: 0) > 1,
+                canRedo = (rStack?.size ?: 0) > 0
+            )
+        }
+
+        // Debounced instant auto-save to Room database
+        autoSaveJob?.cancel()
+        autoSaveJob = viewModelScope.launch {
+            delay(500)
+            repository.saveProject(_uiState.value.projectName, _uiState.value.files)
+        }
+    }
+
+    fun undo() {
+        val current = _uiState.value
+        val activeId = current.activeFileId ?: return
+        val uStack = undoStacks[activeId] ?: return
+        val rStack = redoStacks.getOrPut(activeId) { ArrayDeque() }
+
+        if (uStack.size > 1) {
+            val currentContent = uStack.removeLast()
+            rStack.addLast(currentContent)
+            val previousContent = uStack.last()
+            updateActiveFileContent(previousContent, isUndoRedoAction = true)
+        }
+    }
+
+    fun redo() {
+        val current = _uiState.value
+        val activeId = current.activeFileId ?: return
+        val uStack = undoStacks.getOrPut(activeId) { ArrayDeque() }
+        val rStack = redoStacks[activeId] ?: return
+
+        if (rStack.isNotEmpty()) {
+            val redoContent = rStack.removeLast()
+            uStack.addLast(redoContent)
+            updateActiveFileContent(redoContent, isUndoRedoAction = true)
         }
     }
 
     fun toggleReadOnly() {
         _uiState.update { it.copy(isReadOnly = !it.isReadOnly) }
+    }
+
+    fun setSyntaxTheme(theme: SyntaxTheme) {
+        _uiState.update { it.copy(syntaxTheme = theme) }
     }
 
     fun setNavTab(tab: MainNavTab) {
@@ -153,6 +345,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             content = "",
             isFolder = false
         )
+        undoStacks[newFile.id] = ArrayDeque(listOf(""))
+        redoStacks[newFile.id] = ArrayDeque()
+
         _uiState.update { current ->
             val updatedFiles = current.files + newFile
             val updatedTabs = current.openTabs + newFile
@@ -160,9 +355,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 files = updatedFiles,
                 openTabs = updatedTabs,
                 activeFileId = newFile.id,
+                canUndo = false,
+                canRedo = false,
                 statusMessage = "Created $fileName"
             )
         }
+    }
+
+    fun importFiles(newFiles: List<ProjectFile>) {
+        if (newFiles.isEmpty()) return
+        newFiles.forEach { file ->
+            undoStacks[file.id] = ArrayDeque(listOf(file.content))
+            redoStacks[file.id] = ArrayDeque()
+        }
+        _uiState.update { current ->
+            val updated = current.files + newFiles.filter { nf -> current.files.none { it.path == nf.path } }
+            val tabs = current.openTabs + newFiles.take(3).filter { nf -> current.openTabs.none { it.path == nf.path } }
+            val firstId = newFiles.firstOrNull()?.id ?: current.activeFileId
+            current.copy(
+                files = updated,
+                openTabs = tabs,
+                activeFileId = firstId,
+                showOpenModal = false,
+                statusMessage = "Imported ${newFiles.size} files"
+            )
+        }
+        syncVisualElementsFromActiveFile()
     }
 
     fun deleteFile(file: ProjectFile) {
@@ -177,6 +395,49 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 statusMessage = "Deleted ${file.name}"
             )
         }
+    }
+
+    // Resolves and bundles multi-file project (index.html, styles.css, script.js, svg assets) into standalone preview HTML
+    fun getBundledHtml(): String {
+        val current = _uiState.value
+        val htmlFile = current.files.firstOrNull { it.extension == "html" || it.extension == "htm" }
+            ?: current.files.firstOrNull()
+            ?: return "<!DOCTYPE html><html><body style='background:#0D0D0F;color:#fff;'>Empty Workspace</body></html>"
+
+        var html = htmlFile.content
+
+        // Inline external CSS links that match project files
+        current.files.filter { it.extension == "css" }.forEach { cssFile ->
+            val linkRegex = Regex("""<link[^>]*href=["'](?:\./)?${Regex.escape(cssFile.name)}["'][^>]*>""", RegexOption.IGNORE_CASE)
+            val styleTag = "<style>\n/* Inlined from ${cssFile.name} */\n${cssFile.content}\n</style>"
+            if (linkRegex.containsMatchIn(html)) {
+                html = html.replace(linkRegex, styleTag)
+            } else if (!html.contains(cssFile.content) && cssFile.name == "styles.css") {
+                // If standard styles.css is present but no link tag, append style before </head> or at beginning
+                html = if (html.contains("</head>", ignoreCase = true)) {
+                    html.replaceFirst(Regex("</head>", RegexOption.IGNORE_CASE), "$styleTag\n</head>")
+                } else {
+                    "$styleTag\n$html"
+                }
+            }
+        }
+
+        // Inline external JS scripts that match project files
+        current.files.filter { it.extension == "js" || it.extension == "ts" }.forEach { jsFile ->
+            val scriptRegex = Regex("""<script[^>]*src=["'](?:\./)?${Regex.escape(jsFile.name)}["'][^>]*>\s*</script>""", RegexOption.IGNORE_CASE)
+            val scriptTag = "<script>\n// Inlined from ${jsFile.name}\n${jsFile.content}\n</script>"
+            if (scriptRegex.containsMatchIn(html)) {
+                html = html.replace(scriptRegex, scriptTag)
+            } else if (!html.contains(jsFile.content) && jsFile.name == "script.js") {
+                html = if (html.contains("</body>", ignoreCase = true)) {
+                    html.replaceFirst(Regex("</body>", RegexOption.IGNORE_CASE), "$scriptTag\n</body>")
+                } else {
+                    "$html\n$scriptTag"
+                }
+            }
+        }
+
+        return html
     }
 
     // Code Transformations
@@ -204,7 +465,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 files = filtered,
                 openTabs = tabs,
                 activeFileId = combinedFile.id,
-                statusMessage = "Combined CSS/JS into unified bundle.html"
+                statusMessage = "Combined workspace into unified bundle.html"
             )
         }
     }
@@ -220,125 +481,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 files = splitFiles,
                 openTabs = splitFiles,
                 activeFileId = splitFiles.firstOrNull()?.id,
-                statusMessage = "De-embedded HTML into separate .css and .js files"
+                statusMessage = "De-embedded HTML into styles.css and script.js"
             )
         }
-    }
-
-    // Import / Presets
-    fun loadSamplePreset(type: String) {
-        val files = when (type) {
-            "canvas_game" -> listOf(
-                ProjectFile(
-                    name = "index.html",
-                    path = "index.html",
-                    content = """<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <title>T•ZERON Interactive Canvas</title>
-  <style>
-    body { margin: 0; background: #0D0D0F; color: #fff; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; }
-    h1 { color: #00E5FF; margin-bottom: 8px; }
-    p { color: #9CA3AF; margin-bottom: 24px; }
-    .card { background: #1E1D22; border: 1px solid #35343F; border-radius: 12px; padding: 24px; text-align: center; }
-    button { background: #38BDF8; color: #0D0D0F; border: none; padding: 10px 20px; font-weight: bold; border-radius: 6px; cursor: pointer; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <h1>T•ZERON CODE</h1>
-    <p>Hardware-accelerated live preview engine.</p>
-    <button onclick="alert('Running 120 FPS Sandbox!')">Interact</button>
-  </div>
-</body>
-</html>"""
-                )
-            )
-            else -> listOf(
-                ProjectFile(
-                    name = "index.html",
-                    path = "index.html",
-                    content = """<!DOCTYPE html>
-<html>
-<head>
-  <title>Web App</title>
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-  <main class="container">
-    <h1 id="hero-title">Mobile-First IDE</h1>
-    <p>Hybrid visual manipulator & code editor.</p>
-    <button id="cta-btn">Click Me</button>
-  </main>
-  <script src="script.js"></script>
-</body>
-</html>"""
-                ),
-                ProjectFile(
-                    name = "style.css",
-                    path = "style.css",
-                    content = """body {
-  background: #0D0D0F;
-  color: #F3F4F6;
-  font-family: system-ui, sans-serif;
-  padding: 20px;
-}
-.container {
-  max-width: 480px;
-  margin: 0 auto;
-  background: #1E1D22;
-  border: 1px solid #35343F;
-  border-radius: 16px;
-  padding: 24px;
-}
-h1 {
-  color: #38BDF8;
-}
-button {
-  background: #00E5FF;
-  border: none;
-  padding: 12px 24px;
-  border-radius: 8px;
-  font-weight: bold;
-}"""
-                ),
-                ProjectFile(
-                    name = "script.js",
-                    path = "script.js",
-                    content = """console.log("T•ZERON project initialized.");
-document.getElementById("cta-btn")?.addEventListener("click", () => {
-  console.log("Button clicked at " + new Date().toLocaleTimeString());
-});"""
-                )
-            )
-        }
-
-        _uiState.update { curr ->
-            curr.copy(
-                files = files,
-                openTabs = files,
-                activeFileId = files.firstOrNull()?.id,
-                showOpenModal = false,
-                statusMessage = "Loaded starter project"
-            )
-        }
-        syncVisualElementsFromActiveFile()
     }
 
     fun importZipBytes(zipBytes: ByteArray) {
-        val extractedFiles = ZipUtils.extractZipArchive(zipBytes)
+        val extractedFiles = ZipUtils.extractArchive(zipBytes)
         if (extractedFiles.isNotEmpty()) {
-            _uiState.update { curr ->
-                curr.copy(
-                    files = extractedFiles,
-                    openTabs = extractedFiles.take(4),
-                    activeFileId = extractedFiles.firstOrNull()?.id,
-                    showOpenModal = false,
-                    statusMessage = "Extracted ${extractedFiles.size} files from archive"
-                )
-            }
-            syncVisualElementsFromActiveFile()
+            importFiles(extractedFiles)
+            _uiState.update { it.copy(statusMessage = "Unpacked ${extractedFiles.size} files from archive") }
         }
     }
 
@@ -379,14 +531,16 @@ document.getElementById("cta-btn")?.addEventListener("click", () => {
     fun commitVisualChangesToCode() {
         val current = _uiState.value
         val sb = StringBuilder()
-        sb.append("<!DOCTYPE html>\n<html>\n<head>\n  <meta charset=\"utf-8\">\n")
+        sb.append("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"UTF-8\">\n")
+        sb.append("  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n")
+        sb.append("  <title>T•ZERON App</title>\n")
         sb.append("  <style>\n")
-        sb.append("    body { margin: 0; background: #0D0D0F; font-family: sans-serif; position: relative; width: 100vw; height: 100vh; overflow: hidden; }\n")
+        sb.append("    body { margin: 0; background: #0D0D0F; color: #ECECED; font-family: system-ui, sans-serif; position: relative; width: 100vw; height: 100vh; overflow: hidden; }\n")
         sb.append("  </style>\n</head>\n<body>\n")
 
         for (elem in current.visualElements) {
             val styleAttrs = elem.styles.entries.joinToString("; ") { "${it.key}: ${it.value}" }
-            val inlineStyle = "position: absolute; left: ${elem.x}px; top: ${elem.y}px; width: ${elem.width}px; height: ${elem.height}px; transform: rotate(${elem.rotation}deg); $styleAttrs"
+            val inlineStyle = "position: absolute; left: ${elem.x}px; top: ${elem.y}px; width: ${elem.width}px; height: ${elem.height}px; border-radius: ${elem.borderRadius}px; opacity: ${elem.opacity}; transform: rotate(${elem.rotation}deg); $styleAttrs"
             sb.append("  <${elem.tagName} style=\"$inlineStyle\">${elem.textContent}</${elem.tagName}>\n")
         }
 
@@ -396,17 +550,13 @@ document.getElementById("cta-btn")?.addEventListener("click", () => {
         val activeHtml = current.files.firstOrNull { it.extension == "html" || it.extension == "htm" }
 
         if (activeHtml != null) {
-            updateActiveFileContent(generatedHtml)
+            val activeId = activeHtml.id
+            val updatedFiles = current.files.map { if (it.id == activeId) it.copy(content = generatedHtml, isModified = true) else it }
+            val updatedTabs = current.openTabs.map { if (it.id == activeId) it.copy(content = generatedHtml, isModified = true) else it }
+            _uiState.update { it.copy(files = updatedFiles, openTabs = updatedTabs, hasUnsavedVisualChanges = false, statusMessage = "Saved visual changes to index.html") }
         } else {
             addNewFile("index.html")
             updateActiveFileContent(generatedHtml)
-        }
-
-        _uiState.update {
-            it.copy(
-                hasUnsavedVisualChanges = false,
-                statusMessage = "Synchronized visual changes to HTML"
-            )
         }
     }
 
@@ -425,12 +575,10 @@ document.getElementById("cta-btn")?.addEventListener("click", () => {
         val htmlFile = current.files.firstOrNull { it.extension == "html" || it.extension == "htm" }
         val content = htmlFile?.content ?: ""
 
-        // If visual elements already exist, keep or parse
         if (current.visualElements.isEmpty() && content.isNotBlank()) {
             val parsedElements = mutableListOf<DOMElementNode>()
             var yOffset = 40f
 
-            // Parse heading tags
             Regex("""<h[1-6][^>]*>(.*?)</h[1-6]>""", RegexOption.IGNORE_CASE).findAll(content).forEach { m ->
                 parsedElements.add(
                     DOMElementNode(
@@ -441,13 +589,13 @@ document.getElementById("cta-btn")?.addEventListener("click", () => {
                         y = yOffset,
                         width = 280f,
                         height = 50f,
-                        styles = mapOf("color" to "#38BDF8", "font-weight" to "bold")
+                        borderRadius = 8f,
+                        styles = mapOf("color" to "#FFFFFF", "font-weight" to "bold")
                     )
                 )
                 yOffset += 60f
             }
 
-            // Parse paragraph tags
             Regex("""<p[^>]*>(.*?)</p>""", RegexOption.IGNORE_CASE).findAll(content).forEach { m ->
                 parsedElements.add(
                     DOMElementNode(
@@ -458,13 +606,13 @@ document.getElementById("cta-btn")?.addEventListener("click", () => {
                         y = yOffset,
                         width = 280f,
                         height = 60f,
-                        styles = mapOf("color" to "#9CA3AF")
+                        borderRadius = 4f,
+                        styles = mapOf("color" to "#8E8D99")
                     )
                 )
                 yOffset += 70f
             }
 
-            // Parse button tags
             Regex("""<button[^>]*>(.*?)</button>""", RegexOption.IGNORE_CASE).findAll(content).forEach { m ->
                 parsedElements.add(
                     DOMElementNode(
@@ -475,7 +623,8 @@ document.getElementById("cta-btn")?.addEventListener("click", () => {
                         y = yOffset,
                         width = 160f,
                         height = 44f,
-                        styles = mapOf("background" to "#00E5FF", "color" to "#0D0D0F", "border-radius" to "8px", "font-weight" to "bold")
+                        borderRadius = 10f,
+                        styles = mapOf("background" to "#007ACC", "color" to "#FFFFFF", "font-weight" to "bold")
                     )
                 )
                 yOffset += 60f
@@ -501,17 +650,8 @@ document.getElementById("cta-btn")?.addEventListener("click", () => {
     fun toggleTunnel() {
         _uiState.update { curr ->
             val nextState = !curr.isTunnelActive
-            val message = if (nextState) "Tunnel activated: ${curr.tunnelUrl}" else "Tunnel disconnected"
+            val message = if (nextState) "Live tunnel activated: ${curr.tunnelUrl}" else "Tunnel disconnected"
             curr.copy(isTunnelActive = nextState, statusMessage = message)
-        }
-    }
-
-    // Room Persistence
-    fun saveWorkspaceToDatabase() {
-        viewModelScope.launch {
-            val current = _uiState.value
-            repository.saveProject(current.projectName, current.files)
-            _uiState.update { it.copy(statusMessage = "Saved workspace to local offline storage") }
         }
     }
 
@@ -521,7 +661,8 @@ document.getElementById("cta-btn")?.addEventListener("click", () => {
         open: Boolean = false,
         format: Boolean = false,
         download: Boolean = false,
-        tunnel: Boolean = false
+        tunnel: Boolean = false,
+        syntaxTheme: Boolean = false
     ) {
         _uiState.update {
             it.copy(
@@ -529,7 +670,8 @@ document.getElementById("cta-btn")?.addEventListener("click", () => {
                 showOpenModal = open,
                 showFormatModal = format,
                 showDownloadModal = download,
-                showTunnelModal = tunnel
+                showTunnelModal = tunnel,
+                showSyntaxThemeModal = syntaxTheme
             )
         }
     }

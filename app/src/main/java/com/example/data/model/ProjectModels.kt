@@ -3,7 +3,7 @@ package com.example.data.model
 data class ProjectFile(
     val id: String = java.util.UUID.randomUUID().toString(),
     val name: String,
-    val path: String, // e.g. "index.html", "css/style.css", "js/app.js"
+    val path: String, // e.g. "index.html", "styles.css", "script.js"
     val content: String = "",
     val isFolder: Boolean = false,
     val isModified: Boolean = false
@@ -24,6 +24,12 @@ data class DOMElementNode(
     val width: Float = 200f,
     val height: Float = 100f,
     val rotation: Float = 0f,
+    val opacity: Float = 1.0f,
+    val borderRadius: Float = 8f,
+    val animationPreset: String = "none",
+    val fontFamily: String = "system-ui",
+    val lineHeight: Float = 1.4f,
+    val letterSpacing: Float = 0f,
     val styles: Map<String, String> = emptyMap(),
     val attributes: Map<String, String> = emptyMap(),
     val isLocked: Boolean = false,
@@ -42,6 +48,13 @@ enum class PreviewSubMode {
     INTERACTIVE_EDITOR
 }
 
+enum class SyntaxTheme(val displayName: String) {
+    VS_CODE_DARK("VS Code Dark"),
+    ONE_DARK_PRO("One Dark Pro"),
+    MONOKAI_PRO("Monokai Pro"),
+    DRACULA("Dracula")
+}
+
 enum class LogLevel {
     INFO,
     LOG,
@@ -55,3 +68,4 @@ data class ConsoleLogItem(
     val message: String,
     val timestamp: Long = System.currentTimeMillis()
 )
+

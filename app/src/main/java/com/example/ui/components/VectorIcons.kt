@@ -58,4 +58,5 @@ object TZeronIcons {
     val ChevronDown = Icons.Filled.KeyboardArrowDown
     val Undo = Icons.AutoMirrored.Filled.Undo
     val Redo = Icons.AutoMirrored.Filled.Redo
+    val Cut = Icons.Filled.ContentCut
 }

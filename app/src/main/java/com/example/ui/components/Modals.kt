@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.ProjectFile
+import com.example.data.model.SyntaxTheme
 import com.example.ui.theme.*
 
 @Composable
@@ -51,7 +52,7 @@ fun NewProjectDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Create a clean workspace buffer without boilerplate code.",
+                    text = "Initializes a clean multi-file workspace (index.html, styles.css, script.js).",
                     color = TZeronTextSecondary,
                     fontSize = 12.sp
                 )
@@ -62,7 +63,7 @@ fun NewProjectDialog(
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = TZeronTextPrimary,
+                        focusedBorderColor = TZeronAccentBlue,
                         unfocusedBorderColor = TZeronBorder,
                         focusedTextColor = TZeronTextPrimary,
                         unfocusedTextColor = TZeronTextPrimary
@@ -80,17 +81,17 @@ fun NewProjectDialog(
                         onCreateEmpty(projectName.trim())
                     }
                 },
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = TZeronSurfaceElevated),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = TZeronAccentBlue),
                 modifier = Modifier.testTag("confirm_new_project_btn")
             ) {
-                Text("CREATE WORKSPACE", color = TZeronTextPrimary, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                Text("CREATE WORKSPACE", color = Color.White, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
             }
         },
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(14.dp)
             ) {
                 Text("CANCEL", color = TZeronTextMuted, fontFamily = FontFamily.Monospace)
             }
@@ -104,11 +105,10 @@ fun OpenProjectModal(
     onDismiss: () -> Unit,
     onImportFile: () -> Unit,
     onImportFolder: () -> Unit,
-    onImportArchive: () -> Unit,
-    onLoadSample: (String) -> Unit
+    onImportArchive: () -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
-    val tabTitles = listOf("FILE", "FOLDER", "ARCHIVE (.ZIP)")
+    val tabTitles = listOf("FILE", "DIRECTORY", "ARCHIVE")
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -123,7 +123,7 @@ fun OpenProjectModal(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "IMPORT PROJECT",
+                    text = "IMPORT WORKSPACE",
                     color = TZeronTextPrimary,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
@@ -136,7 +136,7 @@ fun OpenProjectModal(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Tab Selection
+                // Tab Switcher
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -169,10 +169,10 @@ fun OpenProjectModal(
 
                 when (selectedTab) {
                     0 -> {
-                        // File Option
+                        // File Import
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                text = "Import individual code files (.html, .css, .js, .json, .ts).",
+                                text = "Import individual code files (.html, .css, .js, .json, .ts, .svg, .txt, .pdf).",
                                 color = TZeronTextSecondary,
                                 fontSize = 12.sp
                             )
@@ -186,37 +186,15 @@ fun OpenProjectModal(
                             ) {
                                 Icon(imageVector = TZeronIcons.File, contentDescription = null, tint = TZeronTextPrimary)
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("CHOOSE LOCAL FILE", color = TZeronTextPrimary, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
-                            }
-
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text("QUICK STARTER PRESETS:", color = TZeronTextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
-
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
-                                    onClick = { onLoadSample("web_app") },
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.weight(1f),
-                                    colors = ButtonDefaults.buttonColors(containerColor = TZeronSurfaceCard)
-                                ) {
-                                    Text("Modern Web App", fontSize = 11.sp, color = TZeronTextSecondary, fontFamily = FontFamily.Monospace)
-                                }
-                                Button(
-                                    onClick = { onLoadSample("canvas_game") },
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.weight(1f),
-                                    colors = ButtonDefaults.buttonColors(containerColor = TZeronSurfaceCard)
-                                ) {
-                                    Text("Vector Canvas", fontSize = 11.sp, color = TZeronTextSecondary, fontFamily = FontFamily.Monospace)
-                                }
+                                Text("SELECT LOCAL FILE", color = TZeronTextPrimary, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
                             }
                         }
                     }
                     1 -> {
-                        // Folder Option
+                        // Directory / Tree Import
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                text = "Import a directory tree to populate the workspace explorer.",
+                                text = "Import full project directory structure using native folder picker.",
                                 color = TZeronTextSecondary,
                                 fontSize = 12.sp
                             )
@@ -230,15 +208,15 @@ fun OpenProjectModal(
                             ) {
                                 Icon(imageVector = TZeronIcons.FolderOpen, contentDescription = null, tint = TZeronTextPrimary)
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("SELECT DIRECTORY", color = TZeronTextPrimary, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                                Text("USE THIS FOLDER", color = TZeronTextPrimary, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
                             }
                         }
                     }
                     2 -> {
-                        // Archive Option (.zip)
+                        // Archive Import (.zip, .rar, .7z)
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                text = "Decompress and load workspace files from a .zip package.",
+                                text = "Decompress and unpack workspace from .zip, .rar, or .7z archives.",
                                 color = TZeronTextSecondary,
                                 fontSize = 12.sp
                             )
@@ -252,7 +230,7 @@ fun OpenProjectModal(
                             ) {
                                 Icon(imageVector = TZeronIcons.Archive, contentDescription = null, tint = TZeronTextPrimary)
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("UNPACK .ZIP ARCHIVE", color = TZeronTextPrimary, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                                Text("UNPACK ARCHIVE (.ZIP / .RAR / .7Z)", color = TZeronTextPrimary, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
                             }
                         }
                     }
@@ -375,7 +353,7 @@ fun FormatTransformModal(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text("Split (Extract Styles & Logic)", color = TZeronTextPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            Text("Extracts inline CSS and JS into style.css and script.js.", color = TZeronTextSecondary, fontSize = 10.sp)
+                            Text("Extracts inline CSS and JS into styles.css and script.js.", color = TZeronTextSecondary, fontSize = 10.sp)
                         }
                     }
                 }
@@ -397,8 +375,9 @@ fun FormatTransformModal(
 @Composable
 fun DownloadExportModal(
     activeFileName: String,
+    files: List<ProjectFile>,
     onDismiss: () -> Unit,
-    onDownloadCurrentFile: () -> Unit,
+    onDownloadSpecificFile: (ProjectFile) -> Unit,
     onDownloadCombinedHtml: () -> Unit,
     onDownloadZipArchive: () -> Unit
 ) {
@@ -424,72 +403,89 @@ fun DownloadExportModal(
             }
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                // Option 1: Selected File
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            onDownloadCurrentFile()
-                            onDismiss()
-                        }
-                        .testTag("export_active_file_btn"),
-                    color = TZeronSurfaceElevated,
-                    shape = RoundedCornerShape(14.dp),
-                    border = androidx.compose.foundation.BorderStroke(0.5.dp, TZeronBorder)
-                ) {
-                    Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(imageVector = TZeronIcons.File, contentDescription = null, tint = TZeronTextPrimary)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text("Export '$activeFileName'", color = TZeronTextPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            Text("Save active file directly to device storage.", color = TZeronTextSecondary, fontSize = 10.sp)
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                item {
+                    Text("INDIVIDUAL FILES:", color = TZeronTextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                }
+
+                items(files) { file ->
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                onDownloadSpecificFile(file)
+                                onDismiss()
+                            }
+                            .testTag("export_file_${file.name}"),
+                        color = TZeronSurfaceElevated,
+                        shape = RoundedCornerShape(12.dp),
+                        border = androidx.compose.foundation.BorderStroke(0.5.dp, TZeronBorder)
+                    ) {
+                        Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(imageVector = TZeronIcons.File, contentDescription = null, tint = TZeronAccentBlue, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text("Export '${file.name}'", color = TZeronTextPrimary, fontWeight = FontWeight.Bold, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                                Text("Save ${file.extension.uppercase()} file to Downloads.", color = TZeronTextSecondary, fontSize = 9.sp)
+                            }
                         }
                     }
                 }
 
-                // Option 2: Combined HTML
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            onDownloadCombinedHtml()
-                            onDismiss()
-                        }
-                        .testTag("export_combined_html_btn"),
-                    color = TZeronSurfaceElevated,
-                    shape = RoundedCornerShape(14.dp),
-                    border = androidx.compose.foundation.BorderStroke(0.5.dp, TZeronBorder)
-                ) {
-                    Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(imageVector = TZeronIcons.Combine, contentDescription = null, tint = TZeronTextPrimary)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text("Export Standalone HTML Build", color = TZeronTextPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            Text("Bundled single zero-dependency HTML file.", color = TZeronTextSecondary, fontSize = 10.sp)
+                item {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text("PACKAGES & BUNDLES:", color = TZeronTextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                }
+
+                item {
+                    // Complete .ZIP Archive
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                onDownloadZipArchive()
+                                onDismiss()
+                            }
+                            .testTag("export_zip_archive_btn"),
+                        color = TZeronSurfaceElevated,
+                        shape = RoundedCornerShape(12.dp),
+                        border = androidx.compose.foundation.BorderStroke(0.5.dp, TZeronBorder)
+                    ) {
+                        Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(imageVector = TZeronIcons.Archive, contentDescription = null, tint = TZeronTextPrimary, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text("Export Full .ZIP Archive", color = TZeronTextPrimary, fontWeight = FontWeight.Bold, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                                Text("Packages all files in directory tree.", color = TZeronTextSecondary, fontSize = 9.sp)
+                            }
                         }
                     }
                 }
 
-                // Option 3: Complete .ZIP Archive
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            onDownloadZipArchive()
-                            onDismiss()
-                        }
-                        .testTag("export_zip_archive_btn"),
-                    color = TZeronSurfaceElevated,
-                    shape = RoundedCornerShape(14.dp),
-                    border = androidx.compose.foundation.BorderStroke(0.5.dp, TZeronBorder)
-                ) {
-                    Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(imageVector = TZeronIcons.Archive, contentDescription = null, tint = TZeronTextPrimary)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text("Export Complete .ZIP Archive", color = TZeronTextPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            Text("Packages all workspace files into a .zip archive.", color = TZeronTextSecondary, fontSize = 10.sp)
+                item {
+                    // Combined HTML
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                onDownloadCombinedHtml()
+                                onDismiss()
+                            }
+                            .testTag("export_combined_html_btn"),
+                        color = TZeronSurfaceElevated,
+                        shape = RoundedCornerShape(12.dp),
+                        border = androidx.compose.foundation.BorderStroke(0.5.dp, TZeronBorder)
+                    ) {
+                        Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(imageVector = TZeronIcons.Combine, contentDescription = null, tint = TZeronTextPrimary, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text("Export Single Bundled HTML", color = TZeronTextPrimary, fontWeight = FontWeight.Bold, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                                Text("Zero-dependency standalone HTML file.", color = TZeronTextSecondary, fontSize = 9.sp)
+                            }
                         }
                     }
                 }
@@ -502,6 +498,70 @@ fun DownloadExportModal(
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Text("CANCEL", color = TZeronTextMuted, fontFamily = FontFamily.Monospace)
+            }
+        },
+        containerColor = TZeronSurface
+    )
+}
+
+@Composable
+fun SyntaxThemeModal(
+    currentTheme: SyntaxTheme,
+    onSelectTheme: (SyntaxTheme) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(20.dp),
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(imageVector = TZeronIcons.Palette, contentDescription = null, tint = TZeronTextPrimary, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("SYNTAX THEME", color = TZeronTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SyntaxTheme.values().forEach { theme ->
+                    val isSelected = theme == currentTheme
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                onSelectTheme(theme)
+                                onDismiss()
+                            },
+                        color = if (isSelected) TZeronSurfaceElevated else TZeronSurfaceCard,
+                        shape = RoundedCornerShape(12.dp),
+                        border = androidx.compose.foundation.BorderStroke(
+                            0.5.dp,
+                            if (isSelected) TZeronAccentBlue else TZeronBorderSubtle
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = theme.displayName,
+                                color = if (isSelected) TZeronAccentBlue else TZeronTextPrimary,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 12.sp
+                            )
+                            if (isSelected) {
+                                Icon(imageVector = TZeronIcons.Check, contentDescription = null, tint = TZeronAccentBlue, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("CLOSE", color = TZeronTextMuted, fontFamily = FontFamily.Monospace)
             }
         },
         containerColor = TZeronSurface
@@ -529,7 +589,7 @@ fun PublicTunnelModal(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "PUBLIC TUNNEL",
+                    text = "PUBLIC TUNNEL & LIVE SHARE",
                     color = TZeronTextPrimary,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
@@ -540,7 +600,7 @@ fun PublicTunnelModal(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Share your live project over the network for testing on other devices.",
+                    text = "Share your live multi-file project over the network for testing on other devices.",
                     color = TZeronTextSecondary,
                     fontSize = 12.sp
                 )
@@ -559,12 +619,12 @@ fun PublicTunnelModal(
                         Box(
                             modifier = Modifier
                                 .size(8.dp)
-                                .background(if (isActive) TZeronTextPrimary else TZeronTextMuted, shape = RoundedCornerShape(4.dp))
+                                .background(if (isActive) TZeronAccentBlue else TZeronTextMuted, shape = RoundedCornerShape(4.dp))
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = if (isActive) "TUNNEL ACTIVE" else "TUNNEL OFFLINE",
-                            color = if (isActive) TZeronTextPrimary else TZeronTextMuted,
+                            text = if (isActive) "TUNNEL ACTIVE (ONLINE)" else "TUNNEL OFFLINE",
+                            color = if (isActive) TZeronAccentBlue else TZeronTextMuted,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Monospace
@@ -575,7 +635,7 @@ fun PublicTunnelModal(
                         checked = isActive,
                         onCheckedChange = { onToggleTunnel() },
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = TZeronTextPrimary,
+                            checkedThumbColor = TZeronAccentBlue,
                             checkedTrackColor = TZeronSurfaceCard,
                             uncheckedThumbColor = TZeronTextMuted,
                             uncheckedTrackColor = TZeronBgDark
@@ -609,7 +669,7 @@ fun PublicTunnelModal(
                                 Icon(
                                     imageVector = TZeronIcons.Copy,
                                     contentDescription = "Copy URL",
-                                    tint = TZeronTextSecondary,
+                                    tint = TZeronAccentBlue,
                                     modifier = Modifier.size(16.dp)
                                 )
                             }

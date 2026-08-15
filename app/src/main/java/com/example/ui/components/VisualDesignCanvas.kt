@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -7,12 +8,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -41,7 +45,8 @@ fun VisualDesignCanvas(
     modifier: Modifier = Modifier
 ) {
     var isLayersPanelOpen by remember { mutableStateOf(false) }
-    var activeToolTab by remember { mutableStateOf(0) } // 0: Style, 1: Text, 2: Dimensions
+    var activeInspectorTab by remember { mutableStateOf(0) } // 0: Style, 1: Typography, 2: Transform, 3: Layout & Radius
+    var isAspectRatioLocked by remember { mutableStateOf(false) }
 
     val selectedElement = remember(elements, selectedElementId) {
         elements.firstOrNull { it.id == selectedElementId }
@@ -53,7 +58,7 @@ fun VisualDesignCanvas(
             .background(TZeronBgDark)
             .testTag("visual_design_canvas")
     ) {
-        // Top Toolbar: Commit / Discard / Layers Toggle / Insert Shapes
+        // Top Toolbar: Layers / Add Shapes / Save & Discard
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -74,7 +79,7 @@ fun VisualDesignCanvas(
                     shape = RoundedCornerShape(10.dp),
                     border = androidx.compose.foundation.BorderStroke(
                         0.5.dp,
-                        if (isLayersPanelOpen) TZeronTextPrimary else TZeronBorderSubtle
+                        if (isLayersPanelOpen) TZeronAccentBlue else TZeronBorderSubtle
                     )
                 ) {
                     Row(
@@ -84,13 +89,13 @@ fun VisualDesignCanvas(
                         Icon(
                             imageVector = TZeronIcons.Layers,
                             contentDescription = "Layers",
-                            tint = if (isLayersPanelOpen) TZeronTextPrimary else TZeronTextSecondary,
+                            tint = if (isLayersPanelOpen) TZeronAccentBlue else TZeronTextSecondary,
                             modifier = Modifier.size(13.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "LAYERS",
-                            color = if (isLayersPanelOpen) TZeronTextPrimary else TZeronTextSecondary,
+                            text = "LAYERS (${elements.size})",
+                            color = if (isLayersPanelOpen) TZeronAccentBlue else TZeronTextSecondary,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Monospace
@@ -98,18 +103,19 @@ fun VisualDesignCanvas(
                     }
                 }
 
-                // Quick Insert Box Button
+                // Quick Insert Container Box
                 Surface(
                     modifier = Modifier
                         .clickable {
                             val newElem = DOMElementNode(
                                 id = "elem_${System.currentTimeMillis()}",
                                 tagName = "div",
-                                textContent = "Container Box",
-                                x = 40f + (elements.size * 15f),
-                                y = 40f + (elements.size * 15f),
+                                textContent = "Card Box",
+                                x = 40f + (elements.size * 12f),
+                                y = 40f + (elements.size * 12f),
                                 width = 160f,
                                 height = 80f,
+                                borderRadius = 12f,
                                 styles = mapOf("background" to "#1E1D22", "border" to "1px solid #35343F", "color" to "#F9FAFB")
                             )
                             onAddElement(newElem)
@@ -129,7 +135,7 @@ fun VisualDesignCanvas(
                     }
                 }
 
-                // Quick Insert Text Button
+                // Quick Insert Text Node
                 Surface(
                     modifier = Modifier
                         .clickable {
@@ -137,8 +143,8 @@ fun VisualDesignCanvas(
                                 id = "elem_${System.currentTimeMillis()}",
                                 tagName = "h2",
                                 textContent = "Heading Title",
-                                x = 40f,
-                                y = 20f,
+                                x = 30f,
+                                y = 30f,
                                 width = 200f,
                                 height = 40f,
                                 styles = mapOf("color" to "#F9FAFB", "font-size" to "20px", "font-weight" to "bold")
@@ -161,12 +167,12 @@ fun VisualDesignCanvas(
                 }
             }
 
-            // Sync Actions: Commit & Discard
+            // Sync Actions: Commit Save to Code / Discard
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (hasUnsavedChanges) {
                     TextButton(
                         onClick = onDiscardChanges,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.testTag("discard_visual_changes_btn")
                     ) {
                         Text("DISCARD", color = TZeronTextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
@@ -174,14 +180,14 @@ fun VisualDesignCanvas(
 
                     Button(
                         onClick = onCommitSaveToCode,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = TZeronSurfaceElevated),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = TZeronAccentBlue),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                         modifier = Modifier.testTag("commit_save_to_code_btn")
                     ) {
-                        Icon(imageVector = TZeronIcons.Check, contentDescription = null, tint = TZeronTextPrimary, modifier = Modifier.size(12.dp))
+                        Icon(imageVector = TZeronIcons.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("SAVE TO CODE", color = TZeronTextPrimary, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                        Text("SAVE TO CODE", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
                     }
                 } else {
                     Text(
@@ -196,9 +202,9 @@ fun VisualDesignCanvas(
             }
         }
 
-        // Main Stage Area with optional Layer panel overlay
+        // Main Stage Area & Optional Layers Side Panel
         Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            // Layer Tree Inspector Side Panel
+            // Layer Tree Inspector Panel
             if (isLayersPanelOpen) {
                 Surface(
                     modifier = Modifier
@@ -246,10 +252,10 @@ fun VisualDesignCanvas(
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
-                                            imageVector = if (elem.tagName == "h1" || elem.tagName == "h2" || elem.tagName == "p" || elem.tagName == "span")
+                                            imageVector = if (elem.tagName.startsWith("h") || elem.tagName == "p" || elem.tagName == "span")
                                                 TZeronIcons.Typography else TZeronIcons.Shapes,
                                             contentDescription = null,
-                                            tint = if (isElemSelected) TZeronTextPrimary else TZeronTextSecondary,
+                                            tint = if (isElemSelected) TZeronAccentBlue else TZeronTextSecondary,
                                             modifier = Modifier.size(12.dp)
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
@@ -261,11 +267,27 @@ fun VisualDesignCanvas(
                                         )
                                     }
 
-                                    IconButton(
-                                        onClick = { onDeleteElement(elem.id) },
-                                        modifier = Modifier.size(20.dp)
-                                    ) {
-                                        Icon(imageVector = TZeronIcons.Delete, contentDescription = "Delete", tint = TZeronTextMuted, modifier = Modifier.size(11.dp))
+                                    Row {
+                                        IconButton(
+                                            onClick = {
+                                                onUpdateElement(elem.copy(isVisible = !elem.isVisible))
+                                            },
+                                            modifier = Modifier.size(20.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = if (elem.isVisible) TZeronIcons.Eye else TZeronIcons.Offline,
+                                                contentDescription = "Toggle Visibility",
+                                                tint = TZeronTextMuted,
+                                                modifier = Modifier.size(11.dp)
+                                            )
+                                        }
+
+                                        IconButton(
+                                            onClick = { onDeleteElement(elem.id) },
+                                            modifier = Modifier.size(20.dp)
+                                        ) {
+                                            Icon(imageVector = TZeronIcons.Delete, contentDescription = "Delete", tint = TZeronTextMuted, modifier = Modifier.size(11.dp))
+                                        }
                                     }
                                 }
                             }
@@ -274,7 +296,7 @@ fun VisualDesignCanvas(
                 }
             }
 
-            // Interactive Canvas
+            // Interactive Drag/Drop Canvas
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -304,13 +326,18 @@ fun VisualDesignCanvas(
 
                 // Render Elements on Canvas
                 elements.forEach { elem ->
+                    if (!elem.isVisible) return@forEach
                     val isSelected = elem.id == selectedElementId
+
+                    val elemBg = parseHexColor(elem.styles["background"] ?: elem.styles["background-color"] ?: "#1E1D22")
+                    val elemRadius = elem.borderRadius.dp
 
                     Box(
                         modifier = Modifier
                             .offset { IntOffset(elem.x.roundToInt(), elem.y.roundToInt()) }
                             .size(elem.width.dp, elem.height.dp)
                             .rotate(elem.rotation)
+                            .alpha(elem.opacity)
                             .pointerInput(elem.id) {
                                 detectDragGestures { change, dragAmount ->
                                     change.consume()
@@ -323,14 +350,12 @@ fun VisualDesignCanvas(
                                 }
                             }
                             .clickable { onSelectElement(elem.id) }
-                            .background(
-                                color = parseHexColor(elem.styles["background"] ?: elem.styles["background-color"] ?: "#1E1D22"),
-                                shape = MaterialTheme.shapes.small
-                            )
+                            .clip(RoundedCornerShape(elemRadius))
+                            .background(elemBg)
                             .border(
                                 width = if (isSelected) 1.5.dp else 1.dp,
-                                color = if (isSelected) TZeronTextPrimary else TZeronBorder,
-                                shape = MaterialTheme.shapes.small
+                                color = if (isSelected) TZeronAccentBlue else TZeronBorder,
+                                shape = RoundedCornerShape(elemRadius)
                             )
                             .padding(8.dp)
                             .testTag("canvas_elem_${elem.id}"),
@@ -341,25 +366,31 @@ fun VisualDesignCanvas(
                             color = parseHexColor(elem.styles["color"] ?: "#F9FAFB"),
                             fontSize = (elem.styles["font-size"]?.replace("px", "")?.toIntOrNull() ?: 14).sp,
                             fontWeight = if (elem.styles["font-weight"] == "bold") FontWeight.Bold else FontWeight.Normal,
-                            fontFamily = FontFamily.SansSerif
+                            fontFamily = when (elem.fontFamily) {
+                                "monospace" -> FontFamily.Monospace
+                                "serif" -> FontFamily.Serif
+                                else -> FontFamily.SansSerif
+                            }
                         )
 
-                        // If Selected, render resize handles
+                        // If Selected, render resize handle on bottom-right corner
                         if (isSelected) {
-                            // Resize Handle
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
                                     .size(14.dp)
-                                    .background(TZeronTextPrimary, shape = MaterialTheme.shapes.extraSmall)
-                                    .border(1.dp, TZeronBgDark, shape = MaterialTheme.shapes.extraSmall)
+                                    .background(TZeronAccentBlue, shape = RoundedCornerShape(2.dp))
+                                    .border(1.dp, Color.White, shape = RoundedCornerShape(2.dp))
                                     .pointerInput(elem.id) {
                                         detectDragGestures { change, dragAmount ->
                                             change.consume()
-                                            val updated = elem.copy(
-                                                width = maxOf(60f, elem.width + dragAmount.x / 2),
-                                                height = maxOf(30f, elem.height + dragAmount.y / 2)
-                                            )
+                                            val newW = maxOf(60f, elem.width + dragAmount.x / 2)
+                                            val newH = if (isAspectRatioLocked) {
+                                                newW * (elem.height / elem.width)
+                                            } else {
+                                                maxOf(30f, elem.height + dragAmount.y / 2)
+                                            }
+                                            val updated = elem.copy(width = newW, height = newH)
                                             onUpdateElement(updated)
                                         }
                                     }
@@ -370,7 +401,7 @@ fun VisualDesignCanvas(
             }
         }
 
-        // Bottom Property Inspector Sheet
+        // Consolidated Bottom Property Inspector Sheet
         if (selectedElement != null) {
             Surface(
                 modifier = Modifier
@@ -396,108 +427,206 @@ fun VisualDesignCanvas(
                         )
 
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            InspectorTabButton("STYLE", activeToolTab == 0) { activeToolTab = 0 }
-                            InspectorTabButton("TEXT", activeToolTab == 1) { activeToolTab = 1 }
-                            InspectorTabButton("DIMENSIONS", activeToolTab == 2) { activeToolTab = 2 }
+                            InspectorTabButton("STYLE", activeInspectorTab == 0) { activeInspectorTab = 0 }
+                            InspectorTabButton("TEXT", activeInspectorTab == 1) { activeInspectorTab = 1 }
+                            InspectorTabButton("TRANSFORM", activeInspectorTab == 2) { activeInspectorTab = 2 }
+                            InspectorTabButton("LAYOUT", activeInspectorTab == 3) { activeInspectorTab = 3 }
                         }
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    when (activeToolTab) {
+                    when (activeInspectorTab) {
                         0 -> {
-                            // Minimalist Palette Swatches
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text("BG COLOR:", color = TZeronTextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
-                                ColorSwatch("#1E1D22") { color ->
-                                    val newStyles = selectedElement.styles.toMutableMap()
-                                    newStyles["background"] = color
-                                    onUpdateElement(selectedElement.copy(styles = newStyles))
+                            // Style: Background colors, Opacity, Animation Presets
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text("COLOR:", color = TZeronTextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                                    ColorSwatch("#1E1D22") { color ->
+                                        val newStyles = selectedElement.styles.toMutableMap()
+                                        newStyles["background"] = color
+                                        onUpdateElement(selectedElement.copy(styles = newStyles))
+                                    }
+                                    ColorSwatch("#26252B") { color ->
+                                        val newStyles = selectedElement.styles.toMutableMap()
+                                        newStyles["background"] = color
+                                        onUpdateElement(selectedElement.copy(styles = newStyles))
+                                    }
+                                    ColorSwatch("#007ACC") { color ->
+                                        val newStyles = selectedElement.styles.toMutableMap()
+                                        newStyles["background"] = color
+                                        onUpdateElement(selectedElement.copy(styles = newStyles))
+                                    }
+                                    ColorSwatch("#10B981") { color ->
+                                        val newStyles = selectedElement.styles.toMutableMap()
+                                        newStyles["background"] = color
+                                        onUpdateElement(selectedElement.copy(styles = newStyles))
+                                    }
+                                    ColorSwatch("#F9FAFB") { color ->
+                                        val newStyles = selectedElement.styles.toMutableMap()
+                                        newStyles["background"] = color
+                                        onUpdateElement(selectedElement.copy(styles = newStyles))
+                                    }
+                                    ColorSwatch("#EF4444") { color ->
+                                        val newStyles = selectedElement.styles.toMutableMap()
+                                        newStyles["background"] = color
+                                        onUpdateElement(selectedElement.copy(styles = newStyles))
+                                    }
                                 }
-                                ColorSwatch("#26252B") { color ->
-                                    val newStyles = selectedElement.styles.toMutableMap()
-                                    newStyles["background"] = color
-                                    onUpdateElement(selectedElement.copy(styles = newStyles))
-                                }
-                                ColorSwatch("#0D0D0F") { color ->
-                                    val newStyles = selectedElement.styles.toMutableMap()
-                                    newStyles["background"] = color
-                                    onUpdateElement(selectedElement.copy(styles = newStyles))
-                                }
-                                ColorSwatch("#F9FAFB") { color ->
-                                    val newStyles = selectedElement.styles.toMutableMap()
-                                    newStyles["background"] = color
-                                    onUpdateElement(selectedElement.copy(styles = newStyles))
-                                }
-                                ColorSwatch("#4B5563") { color ->
-                                    val newStyles = selectedElement.styles.toMutableMap()
-                                    newStyles["background"] = color
-                                    onUpdateElement(selectedElement.copy(styles = newStyles))
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text("OPACITY:", color = TZeronTextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                                    Slider(
+                                        value = selectedElement.opacity,
+                                        onValueChange = { onUpdateElement(selectedElement.copy(opacity = it)) },
+                                        valueRange = 0.1f..1.0f,
+                                        modifier = Modifier.weight(1f).height(24.dp)
+                                    )
+                                    Text("${(selectedElement.opacity * 100).toInt()}%", color = TZeronTextPrimary, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
                                 }
                             }
                         }
                         1 -> {
-                            // Text & Typography Controls
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                OutlinedTextField(
-                                    value = selectedElement.textContent,
-                                    onValueChange = { newText ->
-                                        onUpdateElement(selectedElement.copy(textContent = newText))
-                                    },
-                                    label = { Text("Text Content", fontSize = 10.sp) },
-                                    singleLine = true,
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = TZeronTextPrimary,
-                                        unfocusedBorderColor = TZeronBorder,
-                                        focusedTextColor = TZeronTextPrimary,
-                                        unfocusedTextColor = TZeronTextPrimary
-                                    ),
-                                    modifier = Modifier.weight(1f).height(50.dp)
-                                )
-
-                                Button(
-                                    onClick = {
-                                        val isBold = selectedElement.styles["font-weight"] == "bold"
-                                        val newStyles = selectedElement.styles.toMutableMap()
-                                        newStyles["font-weight"] = if (isBold) "normal" else "bold"
-                                        onUpdateElement(selectedElement.copy(styles = newStyles))
-                                    },
-                                    colors = ButtonDefaults.buttonColors(containerColor = TZeronSurfaceElevated)
+                            // Typography: Text, Font Family, Bold, Size
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Text("B", fontWeight = FontWeight.Bold, color = TZeronTextPrimary)
+                                    OutlinedTextField(
+                                        value = selectedElement.textContent,
+                                        onValueChange = { newText ->
+                                            onUpdateElement(selectedElement.copy(textContent = newText))
+                                        },
+                                        label = { Text("Text Content", fontSize = 9.sp) },
+                                        singleLine = true,
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedBorderColor = TZeronAccentBlue,
+                                            unfocusedBorderColor = TZeronBorder,
+                                            focusedTextColor = TZeronTextPrimary,
+                                            unfocusedTextColor = TZeronTextPrimary
+                                        ),
+                                        modifier = Modifier.weight(1f).height(48.dp)
+                                    )
+
+                                    Button(
+                                        onClick = {
+                                            val isBold = selectedElement.styles["font-weight"] == "bold"
+                                            val newStyles = selectedElement.styles.toMutableMap()
+                                            newStyles["font-weight"] = if (isBold) "normal" else "bold"
+                                            onUpdateElement(selectedElement.copy(styles = newStyles))
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = TZeronSurfaceElevated)
+                                    ) {
+                                        Text("B", fontWeight = FontWeight.Bold, color = TZeronTextPrimary)
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text("FONT:", color = TZeronTextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                                    InspectorTabButton("Sans", selectedElement.fontFamily == "system-ui") {
+                                        onUpdateElement(selectedElement.copy(fontFamily = "system-ui"))
+                                    }
+                                    InspectorTabButton("Mono", selectedElement.fontFamily == "monospace") {
+                                        onUpdateElement(selectedElement.copy(fontFamily = "monospace"))
+                                    }
+                                    InspectorTabButton("Serif", selectedElement.fontFamily == "serif") {
+                                        onUpdateElement(selectedElement.copy(fontFamily = "serif"))
+                                    }
                                 }
                             }
                         }
                         2 -> {
-                            // Dimensions & Positioning
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = "W: ${selectedElement.width.toInt()}px  H: ${selectedElement.height.toInt()}px  X: ${selectedElement.x.toInt()}  Y: ${selectedElement.y.toInt()}",
-                                    color = TZeronTextSecondary,
-                                    fontSize = 11.sp,
-                                    fontFamily = FontFamily.Monospace
-                                )
-
-                                Button(
-                                    onClick = { onDeleteElement(selectedElement.id) },
-                                    colors = ButtonDefaults.buttonColors(containerColor = TZeronSurfaceCard),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                            // Transform: Rotation, Scale, Aspect Ratio Lock
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Icon(imageVector = TZeronIcons.Delete, contentDescription = null, tint = TZeronTextMuted, modifier = Modifier.size(12.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("DELETE", color = TZeronTextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                                    Text("ROTATION:", color = TZeronTextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                                    Slider(
+                                        value = selectedElement.rotation,
+                                        onValueChange = { onUpdateElement(selectedElement.copy(rotation = it)) },
+                                        valueRange = -180f..180f,
+                                        modifier = Modifier.weight(1f).height(24.dp)
+                                    )
+                                    Text("${selectedElement.rotation.toInt()}°", color = TZeronTextPrimary, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "W: ${selectedElement.width.toInt()}px  H: ${selectedElement.height.toInt()}px  X: ${selectedElement.x.toInt()}  Y: ${selectedElement.y.toInt()}",
+                                        color = TZeronTextSecondary,
+                                        fontSize = 10.sp,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+
+                                    InspectorTabButton(
+                                        label = if (isAspectRatioLocked) "🔒 LOCKED" else "🔓 FREE",
+                                        isSelected = isAspectRatioLocked
+                                    ) { isAspectRatioLocked = !isAspectRatioLocked }
+                                }
+                            }
+                        }
+                        3 -> {
+                            // Layout & Radius: Rounded Corners, Alignment
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text("RADIUS:", color = TZeronTextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                                    Slider(
+                                        value = selectedElement.borderRadius,
+                                        onValueChange = { onUpdateElement(selectedElement.copy(borderRadius = it)) },
+                                        valueRange = 0f..32f,
+                                        modifier = Modifier.weight(1f).height(24.dp)
+                                    )
+                                    Text("${selectedElement.borderRadius.toInt()}px", color = TZeronTextPrimary, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        InspectorTabButton("CENTER H", false) {
+                                            onUpdateElement(selectedElement.copy(x = 80f))
+                                        }
+                                        InspectorTabButton("CENTER V", false) {
+                                            onUpdateElement(selectedElement.copy(y = 120f))
+                                        }
+                                    }
+
+                                    Button(
+                                        onClick = { onDeleteElement(selectedElement.id) },
+                                        colors = ButtonDefaults.buttonColors(containerColor = TZeronSurfaceCard),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                    ) {
+                                        Icon(imageVector = TZeronIcons.Delete, contentDescription = null, tint = TZeronError, modifier = Modifier.size(12.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("DELETE", color = TZeronError, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                                    }
                                 }
                             }
                         }
@@ -513,19 +642,19 @@ private fun InspectorTabButton(label: String, isSelected: Boolean, onClick: () -
     Surface(
         modifier = Modifier.clickable { onClick() },
         color = if (isSelected) TZeronSurfaceElevated else TZeronSurfaceCard,
-        shape = MaterialTheme.shapes.extraSmall,
+        shape = RoundedCornerShape(8.dp),
         border = androidx.compose.foundation.BorderStroke(
             0.5.dp,
-            if (isSelected) TZeronTextPrimary else TZeronBorderSubtle
+            if (isSelected) TZeronAccentBlue else TZeronBorderSubtle
         )
     ) {
         Text(
             text = label,
-            color = if (isSelected) TZeronTextPrimary else TZeronTextMuted,
+            color = if (isSelected) TZeronAccentBlue else TZeronTextMuted,
             fontSize = 9.sp,
             fontWeight = FontWeight.Bold,
             fontFamily = FontFamily.Monospace,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
         )
     }
 }
@@ -535,8 +664,8 @@ private fun ColorSwatch(hex: String, onClick: (String) -> Unit) {
     Box(
         modifier = Modifier
             .size(24.dp)
-            .background(parseHexColor(hex), shape = MaterialTheme.shapes.extraSmall)
-            .border(1.dp, TZeronBorder, shape = MaterialTheme.shapes.extraSmall)
+            .background(parseHexColor(hex), shape = RoundedCornerShape(6.dp))
+            .border(1.dp, TZeronBorder, shape = RoundedCornerShape(6.dp))
             .clickable { onClick(hex) }
     )
 }
